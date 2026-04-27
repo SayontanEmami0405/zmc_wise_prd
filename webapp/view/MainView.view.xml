@@ -359,6 +359,52 @@
                                             class="zmcTableInput zmcTableInputReadOnly"/>
                                     </t:template>
                                 </t:Column>
+
+                                <!-- Custom Column Slot 1 -->
+                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/0/visible}">
+                                    <Label text="{columnConfig>/columns/0/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
+                                        <Input value="{tableModel>Custom1}" textAlign="Begin" width="100%"
+                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                    </t:template>
+                                </t:Column>
+
+                               
+                                <!-- Custom Column Slot 2 -->
+                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/1/visible}">
+                                    <Label text="{columnConfig>/columns/1/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
+                                        <Input value="{tableModel>Custom2}" textAlign="Begin" width="100%"
+                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                    </t:template>
+                                </t:Column>
+
+                                <!-- Custom Column Slot 3 -->
+                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/2/visible}">
+                                    <Label text="{columnConfig>/columns/2/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
+                                        <Input value="{tableModel>Custom3}" textAlign="Begin" width="100%"
+                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                    </t:template>
+                                </t:Column>
+
+                                <!-- Custom Column Slot 4 -->
+                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/3/visible}">
+                                    <Label text="{columnConfig>/columns/3/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
+                                        <Input value="{tableModel>Custom4}" textAlign="Begin" width="100%"
+                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                    </t:template>
+                                </t:Column>
+
+                                <!-- Custom Column Slot 5 -->
+                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/4/visible}">
+                                    <Label text="{columnConfig>/columns/4/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
+                                        <Input value="{tableModel>Custom5}" textAlign="Begin" width="100%"
+                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                    </t:template>
+                                </t:Column>
                             </t:columns>
                         </t:Table>
                         </ScrollContainer>
@@ -548,6 +594,41 @@
                                                     textAlign="Center" 
                                                     width="100%"
                                                     class="zmcTableInputReadOnly"/>
+                                            </VBox>
+
+                                            <!-- Custom Column Slot 1 - Mobile -->
+                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/0/visible}">
+                                                <Label text="{columnConfig>/columns/0/label}" class="zmcMobileLbl"/>
+                                                <Input value="{tableModel>Custom1}" textAlign="Begin" width="100%"
+                                                    editable="{= !${configModel>/isSubmitted} }"/>
+                                            </VBox>
+
+                                            <!-- Custom Column Slot 2 - Mobile -->
+                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/1/visible}">
+                                                <Label text="{columnConfig>/columns/1/label}" class="zmcMobileLbl"/>
+                                                <Input value="{tableModel>Custom2}" textAlign="Begin" width="100%"
+                                                    editable="{= !${configModel>/isSubmitted} }"/>
+                                            </VBox>
+
+                                            <!-- Custom Column Slot 3 - Mobile -->
+                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/2/visible}">
+                                                <Label text="{columnConfig>/columns/2/label}" class="zmcMobileLbl"/>
+                                                <Input value="{tableModel>Custom3}" textAlign="Begin" width="100%"
+                                                    editable="{= !${configModel>/isSubmitted} }"/>
+                                            </VBox>
+
+                                            <!-- Custom Column Slot 4 - Mobile -->
+                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/3/visible}">
+                                                <Label text="{columnConfig>/columns/3/label}" class="zmcMobileLbl"/>
+                                                <Input value="{tableModel>Custom4}" textAlign="Begin" width="100%"
+                                                    editable="{= !${configModel>/isSubmitted} }"/>
+                                            </VBox>
+
+                                            <!-- Custom Column Slot 5 - Mobile -->
+                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/4/visible}">
+                                                <Label text="{columnConfig>/columns/4/label}" class="zmcMobileLbl"/>
+                                                <Input value="{tableModel>Custom5}" textAlign="Begin" width="100%"
+                                                    editable="{= !${configModel>/isSubmitted} }"/>
                                             </VBox>
 
                                             </VBox>

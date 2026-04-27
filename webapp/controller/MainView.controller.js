@@ -33,8 +33,6 @@ sap.ui.define([
             return this.getOwnerComponent().getModel("i18n").getResourceBundle().getText(sKey, aArgs);
         },
         
-        // Store dynamic columns
-        _dynamicColumns: [],
         _columnDialog: null,
         _addColumnDialog: null,
         
@@ -93,13 +91,24 @@ sap.ui.define([
             var configModel = new JSONModel({
                 isAdmin: false,
                 userName: "",
-                customColumns: [],
                 remainingTime: "",
                 timerUrgency: "Normal",
                 timerExpired: false,
                 isSubmitted: false
             });
             this.getView().setModel(configModel, "configModel");
+
+            // Column Configuration Model - Predefined Slots
+            var columnConfig = new JSONModel({
+                columns: [
+                    { key: "Custom1", label: "", visible: false },
+                    { key: "Custom2", label: "", visible: false },
+                    { key: "Custom3", label: "", visible: false },
+                    { key: "Custom4", label: "", visible: false },
+                    { key: "Custom5", label: "", visible: false }
+                ]
+            });
+            this.getView().setModel(columnConfig, "columnConfig");
 
             // Dropdown Model - For select options
             var dropdownModel = new JSONModel({
@@ -160,7 +169,8 @@ sap.ui.define([
                     ZCHANGEOVER_DT: "6",
                     ZFILL_BULK_DT: "",
                     ZPM_STOCK_DT: "",
-                    ZSHIFT: "SHIFT_1"
+                    ZSHIFT: "SHIFT_1",
+                    Custom1: "", Custom2: "", Custom3: "", Custom4: "", Custom5: ""
                 },
                 {
                     lineNo: 2,
@@ -181,7 +191,8 @@ sap.ui.define([
                     ZCHANGEOVER_DT: "4",
                     ZFILL_BULK_DT: "2",
                     ZPM_STOCK_DT: "1",
-                    ZSHIFT: "SHIFT_1"
+                    ZSHIFT: "SHIFT_1",
+                    Custom1: "", Custom2: "", Custom3: "", Custom4: "", Custom5: ""
                 },
                 {
                     lineNo: 3,
@@ -202,7 +213,8 @@ sap.ui.define([
                     ZCHANGEOVER_DT: "5",
                     ZFILL_BULK_DT: "1",
                     ZPM_STOCK_DT: "2",
-                    ZSHIFT: "SHIFT_1"
+                    ZSHIFT: "SHIFT_1",
+                    Custom1: "", Custom2: "", Custom3: "", Custom4: "", Custom5: ""
                 }
             ];
 
@@ -237,19 +249,14 @@ sap.ui.define([
          * Load saved custom columns from localStorage
          */
         _loadCustomColumns: function () {
-            var configModel = this.getView().getModel("configModel");
-            
-            // Try to load from localStorage
-            var savedColumns = localStorage.getItem("zmc_custom_columns");
+            var columnConfig = this.getView().getModel("columnConfig");
+            var savedColumns = localStorage.getItem("zmc_slot_columns");
             
             if (savedColumns) {
                 try {
-                    var columns = JSON.parse(savedColumns);
-                    configModel.setProperty("/customColumns", columns);
-                    this._dynamicColumns = columns;
-                    this._addDynamicColumnsToTable();
+                    columnConfig.setData(JSON.parse(savedColumns));
                 } catch (e) {
-                    console.log("Error loading custom columns:", e);
+                    console.log("Error loading columns:", e);
                 }
             }
         },
@@ -258,213 +265,39 @@ sap.ui.define([
          * Save custom columns to localStorage
          */
         _saveCustomColumns: function () {
-            var configModel = this.getView().getModel("configModel");
-            var columns = configModel.getProperty("/customColumns") || [];
-            localStorage.setItem("zmc_custom_columns", JSON.stringify(columns));
+            var columnConfig = this.getView().getModel("columnConfig");
+            localStorage.setItem("zmc_slot_columns", JSON.stringify(columnConfig.getData()));
         },
 
         /**
-         * Add dynamic columns to table
+         * Delete/Hide a custom column slot
          */
-         _addDynamicColumnsToTable: function () {
-            var oTable = this.getView().byId("downtimeTable");
-            var oMobileTable = this.getView().byId("mobileTable");
-            var configModel = this.getView().getModel("configModel");
-            var customColumns = configModel.getProperty("/customColumns") || [];
-            
-            // 1. Update Desktop Table
-            if (oTable) {
-                // Safely remove and destroy existing dynamic columns
-                var aColumns = oTable.getColumns();
-                for (var i = aColumns.length - 1; i >= 0; i--) {
-                    var oCol = aColumns[i];
-                    if (oCol.data && oCol.data("isDynamic")) {
-                        oTable.removeColumn(oCol);
-                        oCol.destroy();
-                    }
-                }
-                
-                // Reset to base width then add dynamic widths
-                var baseWidth = 3320; 
-                var dynamicWidth = 0;
-                customColumns.forEach(function (colConfig) {
-                    var w = parseInt(colConfig.width) || 150;
-                    dynamicWidth += w;
-                });
-                oTable.setWidth((baseWidth + dynamicWidth) + "px");
-                
-                // Add each custom column
-                customColumns.forEach(function (colConfig) {
-                    var oColumn = this._createDynamicColumn(colConfig);
-                    if (oColumn) {
-                        oColumn.data("isDynamic", true);
-                        oTable.addColumn(oColumn);
-                    }
-                }.bind(this));
-            }
-
-            // 2. Update Mobile Responsive Table using real sap.m columns/cells
-            if (oMobileTable) {
-                // Remove old dynamic mobile columns
-                var aMobileColumns = oMobileTable.getColumns();
-                for (var m = aMobileColumns.length - 1; m >= 0; m--) {
-                    var oMobileCol = aMobileColumns[m];
-                    if (oMobileCol.data && oMobileCol.data("isDynamic")) {
-                        oMobileTable.removeColumn(oMobileCol);
-                        oMobileCol.destroy();
-                    }
-                }
-
-                var oBindingInfo = oMobileTable.getBindingInfo("items");
-                if (oBindingInfo && oBindingInfo.template) {
-                    var oTemplate = oBindingInfo.template;
-                    // Remove old dynamic template cells
-                    var aCells = oTemplate.getCells();
-                    for (var j = aCells.length - 1; j >= 0; j--) {
-                        var oCell = aCells[j];
-                        if (oCell.data && oCell.data("isDynamic")) {
-                            oTemplate.removeCell(oCell);
-                            oCell.destroy();
-                        }
-                    }
-
-                    // Add dynamic columns + matching dynamic cells
-                    customColumns.forEach(function (colConfig) {
-                        var oMobileColumn = new MobileColumn({
-                            hAlign: colConfig.hAlign || "Begin",
-                            minScreenWidth: "Desktop",
-                            demandPopin: true,
-                            popinDisplay: "WithoutHeader"
-                        });
-                        oMobileColumn.data("isDynamic", true);
-                        oMobileTable.addColumn(oMobileColumn);
-
-                        var oDynamicMobileCell = new VBox({
-                            visible: "{= !!${tableModel>expanded} }",
-                            width: "100%",
-                            items: [
-                                new VBox({
-                                    width: "100%",
-                                    items: [
-                                        new Label({ text: colConfig.name }).addStyleClass("zmcMobileLbl"),
-                                        new Input({
-                                            value: "{tableModel>" + colConfig.property + "}",
-                                            type: colConfig.type === "number" ? "Number" : "Text",
-                                            textAlign: colConfig.hAlign === "End" ? "End" : (colConfig.hAlign === "Center" ? "Center" : "Begin"),
-                                            width: "100%",
-                                            editable: "{= !${configModel>/isSubmitted} }"
-                                        })
-                                    ]
-                                }).addStyleClass("sapUiSmallMarginBottom")
-                            ]
-                        });
-                        oDynamicMobileCell.data("isDynamic", true);
-                        oTemplate.addCell(oDynamicMobileCell);
-                    });
-
-                    // Force refresh so template changes apply to existing rows
-                    oMobileTable.bindItems(oBindingInfo);
-                }
-            }
-            
-            // Invalidate to force UI refresh
-            if (oTable) oTable.invalidate();
-        },
-
-        /**
-         * Create a dynamic column
-         */
-        _createDynamicColumn: function (colConfig) {
+        _deleteCustomColumn: function (sKey) {
             var that = this;
-            
-            var oColumn = new UITableColumn({
-                width: colConfig.width || "150px",
-                hAlign: colConfig.hAlign || "Begin",
-                vAlign: "Middle",
-                resizable: false
-            });
-            
-            // Create header with delete button
-            var oHBox = new HBox({
-                alignItems: "Center",
-                justifyContent: "SpaceBetween",
-                width: "100%"
-            });
-            
-            var oLabel = new Label({
-                text: colConfig.name,
-                wrapping: true
-            }).addStyleClass("zmcHeaderLabel");
-            
-            var oDeleteBtn = new Button({
-                icon: "sap-icon://delete",
-                tooltip: "Delete Column",
-                type: "Transparent",
-                press: function () {
-                    that._deleteCustomColumn(colConfig.property);
-                }
-            }).addStyleClass("zmcDeleteColumnBtn");
-            
-            oHBox.addItem(oLabel);
-            oHBox.addItem(oDeleteBtn);
-            oColumn.setCustomHeader(oHBox);
-            
-            // Create template with proper submission-based editable binding
-            var oTemplate = new Input({
-                value: "{tableModel>" + colConfig.property + "}",
-                editable: "{= !${configModel>/isSubmitted} }",
-                textAlign: colConfig.hAlign === "End" ? "End" : (colConfig.hAlign === "Center" ? "Center" : "Begin"),
-                width: "100%",
-                change: function (oEvent) {
-                    if (colConfig.type === "number") {
-                        var sValue = oEvent.getParameter("value");
-                        if (sValue && !/^\d*\.?\d*$/.test(sValue)) {
-                            oEvent.getSource().setValue("");
-                            MessageToast.show(that.getText("invalidNumber"));
-                        }
-                    }
-                }
-            }).addStyleClass("zmcTableInput");
-            
-            oColumn.setTemplate(oTemplate);
-            return oColumn;
-        },
-
-        /**
-         * Delete a custom column
-         */
-        _deleteCustomColumn: function (property) {
-            var that = this;
-            var configModel = this.getView().getModel("configModel");
-            var customColumns = configModel.getProperty("/customColumns") || [];
+            var columnConfig = this.getView().getModel("columnConfig");
+            var aColumns = columnConfig.getProperty("/columns");
             
             MessageBox.confirm(this.getText("confirmDeleteColumn"), {
                 title: "Confirm Delete",
                 onClose: function (sAction) {
                     if (sAction === MessageBox.Action.OK) {
-                        // Remove column from configuration
-                        var updatedColumns = customColumns.filter(function (col) {
-                            return col.property !== property;
-                        });
-                        
-                        configModel.setProperty("/customColumns", updatedColumns);
-                        that._dynamicColumns = updatedColumns;
-                        
-                        // Save to localStorage
-                        that._saveCustomColumns();
-                        
-                        // Remove property from all rows
-                        var tableModel = that.getView().getModel("tableModel");
-                        var rows = tableModel.getProperty("/rows");
-                        rows.forEach(function (row) {
-                            delete row[property];
-                        });
-                        tableModel.setProperty("/rows", rows);
-                        
-                        // Rebuild table
-                        that._addDynamicColumnsToTable();
-                        
-                        MessageToast.show(this.getText("columnDeletedSuccess"));
+                        var oCol = aColumns.find(c => c.key === sKey);
+                        if (oCol) {
+                            oCol.visible = false;
+                            oCol.label = "";
+                            columnConfig.refresh(true);
+                            that._saveCustomColumns();
+                            
+                            // Clear values in all rows for this slot
+                            var tableModel = that.getView().getModel("tableModel");
+                            var rows = tableModel.getProperty("/rows") || [];
+                            rows.forEach(function (row) {
+                                row[sKey] = "";
+                            });
+                            tableModel.refresh(true);
+                            
+                            MessageToast.show(that.getText("columnDeletedSuccess"));
+                        }
                     }
                 }
             });
@@ -524,21 +357,20 @@ sap.ui.define([
          */
         _updateColumnList: function () {
             var that = this;
-            var configModel = this.getView().getModel("configModel");
-            var customColumns = configModel.getProperty("/customColumns") || [];
+            var columnConfig = this.getView().getModel("columnConfig");
+            var aColumns = columnConfig.getProperty("/columns");
+            var visibleColumns = aColumns.filter(c => c.visible);
             
-            var oVBox = new VBox({
-                width: "100%"
-            });
+            var oVBox = new VBox({ width: "100%" });
             
-            if (customColumns.length === 0) {
+            if (visibleColumns.length === 0) {
                 oVBox.addItem(new Text({
-                    text: "No custom columns added yet. Click 'Add New Column' to create one.",
+                    text: "No custom columns active. Click 'Add New Column' to use a slot.",
                     textAlign: "Center",
                     class: "zmcColumnMeta"
                 }));
             } else {
-                customColumns.forEach(function (colConfig, index) {
+                visibleColumns.forEach(function (col, index) {
                     var oListItem = new HBox({
                         justifyContent: "SpaceBetween",
                         alignItems: "Center",
@@ -548,44 +380,28 @@ sap.ui.define([
                     
                     var oInfo = new VBox({
                         items: [
-                            new Text({
-                                text: colConfig.name,
-                                class: "zmcColumnName"
-                            }),
-                            new Text({
-                                text: "Type: " + colConfig.type + " | Property: " + colConfig.property,
-                                class: "zmcColumnMeta"
-                            })
+                            new Text({ text: col.label, class: "zmcColumnName" }),
+                            new Text({ text: "Slot: " + col.key, class: "zmcColumnMeta" })
                         ]
                     });
                     
                     var oButtonBox = new HBox({
                         items: [
                             new Button({
-                                icon: "sap-icon://navigation-up-arrow",
-                                tooltip: "Move Left",
+                                icon: "sap-icon://edit",
+                                tooltip: "Rename",
                                 type: "Transparent",
-                                enabled: index > 0,
                                 press: function () {
-                                    that._moveCustomColumn(colConfig.property, "left");
-                                }
-                            }),
-                            new Button({
-                                icon: "sap-icon://navigation-down-arrow",
-                                tooltip: "Move Right",
-                                type: "Transparent",
-                                enabled: index < customColumns.length - 1,
-                                press: function () {
-                                    that._moveCustomColumn(colConfig.property, "right");
+                                    that._openRenameDialog(col.key);
                                 }
                             }),
                             new Button({
                                 icon: "sap-icon://delete",
-                                tooltip: "Delete",
+                                tooltip: "Remove",
                                 type: "Transparent",
                                 press: function () {
-                                    that._columnDialog.close();
-                                    that._deleteCustomColumn(colConfig.property);
+                                    that._deleteCustomColumn(col.key);
+                                    that._updateColumnList();
                                 }
                             })
                         ]
@@ -598,10 +414,7 @@ sap.ui.define([
             }
             
             var oScrollContainer = new ScrollContainer({
-                height: "100%",
-                width: "100%",
-                vertical: true,
-                content: [oVBox]
+                height: "100%", width: "100%", vertical: true, content: [oVBox]
             });
             
             this._columnDialog.removeAllContent();
@@ -609,32 +422,34 @@ sap.ui.define([
         },
 
         /**
-         * Move custom column left or right
+         * Open Rename dialog
          */
-        _moveCustomColumn: function (property, direction) {
-            var configModel = this.getView().getModel("configModel");
-            var customColumns = configModel.getProperty("/customColumns") || [];
-            
-            var index = customColumns.findIndex(function (col) {
-                return col.property === property;
+        _openRenameDialog: function (sKey) {
+            var that = this;
+            var columnConfig = this.getView().getModel("columnConfig");
+            var aColumns = columnConfig.getProperty("/columns");
+            var oCol = aColumns.find(c => c.key === sKey);
+
+            var oInput = new Input({ value: oCol.label });
+            var oDialog = new Dialog({
+                title: "Rename Column",
+                content: [oInput],
+                beginButton: new Button({
+                    text: "Save",
+                    press: function () {
+                        oCol.label = oInput.getValue();
+                        columnConfig.refresh(true);
+                        that._saveCustomColumns();
+                        oDialog.close();
+                        that._updateColumnList();
+                    }
+                }),
+                endButton: new Button({
+                    text: "Cancel",
+                    press: function () { oDialog.close(); }
+                })
             });
-            
-            if (index === -1) return;
-            
-            if (direction === "left" && index > 0) {
-                var temp = customColumns[index - 1];
-                customColumns[index - 1] = customColumns[index];
-                customColumns[index] = temp;
-            } else if (direction === "right" && index < customColumns.length - 1) {
-                var temp = customColumns[index + 1];
-                customColumns[index + 1] = customColumns[index];
-                customColumns[index] = temp;
-            }
-            configModel.setProperty("/customColumns", customColumns);
-            this._dynamicColumns = customColumns;
-            this._saveCustomColumns();
-            this._addDynamicColumnsToTable();
-            this._updateColumnList();
+            oDialog.open();
         },
 
         /**
@@ -665,141 +480,53 @@ sap.ui.define([
          */
         _openAddColumnDialog: function () {
             var that = this;
+            var oInput = new Input({ placeholder: "Enter Column Name" });
             
-            if (!this._addColumnDialog) {
-                this._addColumnDialog = new Dialog({
-                    title: "Add New Column",
-                    contentWidth: "400px",
-                    resizable: false,
-                    draggable: true,
-                    class: "zmcColumnDialog"
-                });
-                
-                this.getView().addDependent(this._addColumnDialog);
-            }
-            
-            var oForm = new SimpleForm({
-                maxContainerCols: 1,
-                content: [
-                    new Label({ text: "Column Name", required: true }),
-                    new Input("colName", {
-                        placeholder: "e.g., Remarks",
-                        width: "100%"
-                    }),
-                    new Label({ text: "Field Type" }),
-                    new Select("colType", {
-                        width: "100%",
-                        items: [
-                            new Item({ key: "text", text: "Text" }),
-                            new Item({ key: "number", text: "Number" })
-                        ]
-                    }),
-                    new Label({ text: "Width" }),
-                    new Input("colWidth", {
-                        placeholder: "e.g., 150px",
-                        value: "150px",
-                        width: "100%"
-                    }),
-                    new Label({ text: "Alignment" }),
-                    new Select("colAlign", {
-                        width: "100%",
-                        items: [
-                            new Item({ key: "Begin", text: "Left" }),
-                            new Item({ key: "Center", text: "Center" }),
-                            new Item({ key: "End", text: "Right" })
-                        ]
-                    })
-                ]
+            var oDialog = new Dialog({
+                title: "Add Column to Slot",
+                content: [oInput],
+                beginButton: new Button({
+                    text: "Add",
+                    press: function () {
+                        var sName = oInput.getValue();
+                        if (!sName) {
+                            MessageToast.show("Name is required");
+                            return;
+                        }
+                        that._addNewColumn(sName);
+                        oDialog.close();
+                    }
+                }),
+                endButton: new Button({
+                    text: "Cancel",
+                    press: function () { oDialog.close(); }
+                })
             });
-            
-            this._addColumnDialog.removeAllContent();
-            this._addColumnDialog.addContent(oForm);
-            
-            this._addColumnDialog.setBeginButton(new Button({
-                text: "Add",
-                type: "Accept",
-                press: function () {
-                    that._addNewColumn();
-                }
-            }));
-            
-            this._addColumnDialog.setEndButton(new Button({
-                text: "Cancel",
-                press: function () {
-                    that._addColumnDialog.close();
-                }
-            }));
-            
-            this._addColumnDialog.open();
+            oDialog.open();
         },
 
         /**
-         * Add new custom column
+         * Assign name to next available slot
          */
-        _addNewColumn: function () {
-            var oNameInput = sap.ui.getCore().byId("colName");
-            var oTypeSelect = sap.ui.getCore().byId("colType");
-            var oWidthInput = sap.ui.getCore().byId("colWidth");
-            var oAlignSelect = sap.ui.getCore().byId("colAlign");
+        _addNewColumn: function (sName) {
+            var columnConfig = this.getView().getModel("columnConfig");
+            var aColumns = columnConfig.getProperty("/columns");
             
-            var sName = oNameInput.getValue();
-            var sType = oTypeSelect.getSelectedKey();
-            var sWidth = oWidthInput.getValue();
-            var sAlign = oAlignSelect.getSelectedKey();
+            var oFreeSlot = aColumns.find(c => !c.visible);
             
-            if (!sName) {
-                MessageToast.show(this.getText("columnNameRequired"));
+            if (!oFreeSlot) {
+                MessageBox.error("No free custom slots available (max 5).");
                 return;
             }
             
-            // Create property name from column name
-            var sProperty = "ZCUSTOM_" + sName.replace(/\s+/g, "_").toUpperCase() + "_" + Date.now();
+            oFreeSlot.visible = true;
+            oFreeSlot.label = sName;
             
-            var configModel = this.getView().getModel("configModel");
-            var customColumns = configModel.getProperty("/customColumns") || [];
-            
-            // Check if column name already exists
-            var exists = customColumns.some(function (col) {
-                return col.name === sName;
-            });
-            
-            if (exists) {
-                MessageToast.show(this.getText("duplicateColumnName"));
-                return;
-            }
-            
-            var newColumn = {
-                name: sName,
-                property: sProperty,
-                type: sType || "text",
-                width: sWidth || "150px",
-                hAlign: sAlign || "Begin",
-                editable: true,
-                required: false
-            };
-            
-            customColumns.push(newColumn);
-            configModel.setProperty("/customColumns", customColumns);
-            this._dynamicColumns = customColumns;
-            
-            // Save to localStorage
+            columnConfig.refresh(true);
             this._saveCustomColumns();
-            
-            // Initialize the property in all existing rows
-            var tableModel = this.getView().getModel("tableModel");
-            var rows = tableModel.getProperty("/rows");
-            rows.forEach(function (row) {
-                row[sProperty] = "";
-            });
-            tableModel.setProperty("/rows", rows);
-            
-            // Add column to table
-            this._addDynamicColumnsToTable();
-            
-            this._addColumnDialog.close();
             this._updateColumnList();
             
-            MessageToast.show(this.getText("columnAddedSuccess", [sName]));
+            MessageToast.show("Column added to slot " + oFreeSlot.key);
         },
 
         /**
@@ -994,14 +721,9 @@ sap.ui.define([
                 ZCHANGEOVER_DT: "",
                 ZFILL_BULK_DT: "",
                 ZPM_STOCK_DT: "",
-                ZSHIFT: autoVals.ZSHIFT
+                ZSHIFT: autoVals.ZSHIFT,
+                Custom1: "", Custom2: "", Custom3: "", Custom4: "", Custom5: ""
             };
-            
-            // Initialize custom column values
-            var customColumns = configModel.getProperty("/customColumns") || [];
-            customColumns.forEach(function (col) {
-                newRow[col.property] = "";
-            });
             
             // Add row
             rows.push(newRow);
@@ -1017,7 +739,6 @@ sap.ui.define([
             var oTable = this.getView().byId("downtimeTable");
             if (oTable) {
                 oTable.clearSelection();
-                oTable.rerender();
             }
             
             tableModel.setProperty("/hasSelection", false);
@@ -1088,9 +809,6 @@ sap.ui.define([
             tableModel.refresh(true);
             
             var oTable = this.getView().byId("downtimeTable");
-            if (oTable) {
-                oTable.rerender();
-            }
         },
 
         /**
@@ -1181,10 +899,9 @@ sap.ui.define([
                         var oTable = that.getView().byId("downtimeTable");
                         if (oTable) {
                             oTable.clearSelection();
-                            oTable.rerender();
                         }
                         
-                        MessageToast.show(this.getText("rowDeletedSuccess"));
+                        MessageToast.show(that.getText("rowDeletedSuccess"));
                     }
                 }
             });
@@ -1222,7 +939,7 @@ sap.ui.define([
                     
                     // Show message once
                     if (!that._expiryMessageShown) {
-                        MessageBox.error(this.getText("entryWindowClosedError"));
+                        MessageBox.error(that.getText("entryWindowClosedError"));
                         that._expiryMessageShown = true;
                     }
                     return;
