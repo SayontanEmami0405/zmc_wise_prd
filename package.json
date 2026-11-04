@@ -4,6 +4,7 @@
   "description": "ZMB31_EXT Production Downtime Entry",
   "scripts": {
     "start": "ui5 serve -o index.html",
+    "start-local": "ui5 serve --config ui5-local.yaml -o index.html",
     "build": "ui5 build --clean-dest",
     "deploy": "npm run build && npx fiori deploy"
   },

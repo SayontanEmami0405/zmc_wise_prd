@@ -1,5 +1,5 @@
 {
-    "_version": "1.12.0",
+    "_version": "1.85.0",
     "sap.app": {
         "id": "zmcwiseprdapp",
         "type": "application",
@@ -11,7 +11,7 @@
         "description": "{{appDescription}}",
         "dataSources": {
             "mainService": {
-                "uri": "/sap/opu/odata/sap/",
+                "uri": "/sap/opu/odata/sap/ZPP_MB31_POSTEXT_SRV/",
                 "type": "OData",
                 "settings": {
                     "odataVersion": "2.0",
@@ -110,6 +110,14 @@
             "dropdownModel": {
                 "type": "sap.ui.model.json.JSONModel",
                 "settings": {}
+            },
+            "odataModel": {
+                "dataSource": "mainService",
+                "settings": {
+                    "defaultBindingMode": "TwoWay",
+                    "defaultCountMode": "Inline",
+                    "useBatch": false
+                }
             }
         },
         "resources": {

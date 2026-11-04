@@ -23,12 +23,12 @@
 }
 
 .zmcScreen {
-    padding: 0.625rem 0.875rem 1rem;
+    padding: 0.2rem 0.875rem 1rem;
     gap: 0.5rem;
 }
 
 .zmcSection + .zmcSection {
-    margin-top: 0.75rem;
+    margin-top: 0.35rem;
 }
 
 .zmcSectionLabel {
@@ -45,7 +45,7 @@
 /* ============================================ */
 
 .zmcAppContainer .zmcEntryCard {
-    padding: 1rem !important;
+    padding: 0.5rem 1rem 1rem 1rem !important;
     border: 1px solid var(--zmc-border-mint) !important;
     border-radius: 12px !important;
     background: var(--zmc-mint-green) !important;
@@ -153,8 +153,8 @@
 /* ============================================ */
 
 .zmcAppContainer .zmcTableHeaderRow {
-    padding: 10px 15px;
-    gap: 8px;
+    padding: 2px 15px 4px 15px;
+    gap: 4px;
 }
 
 .zmcAppContainer .zmcTableHeaderTitleRow {
@@ -166,6 +166,20 @@
     color: #4a5d70;
     font-size: 0.78rem;
     font-weight: 700;
+}
+
+/* Overall OEE summary (desktop only) — hidden below 1024px, same breakpoint
+   used to switch from the desktop t:Table to the mobile card list. */
+.zmcAppContainer .zmcOverallOee {
+    margin-left: 1rem;
+    font-weight: 700;
+    color: #4a5d70;
+}
+
+@media (max-width: 1023px) {
+    .zmcAppContainer .zmcOverallOee {
+        display: none !important;
+    }
 }
 
 @media (max-width: 1023px) {
@@ -254,11 +268,19 @@
 /* Table area */
 .zmcAppContainer .zmcTableScroller {
     width: 100%;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
 }
 
 .zmcAppContainer .zmcTableScroller .sapMScrollContScroll {
     overflow-x: auto !important;
     overflow-y: hidden !important;
+}
+
+.zmcAppContainer .zmcTable .sapUiTableHSb,
+.zmcAppContainer .zmcTable .sapUiTableHSbBg,
+.zmcAppContainer .zmcTable .sapUiTableCtrlScrHor {
+    display: none !important;
 }
 
 .zmcAppContainer .zmcTable {
@@ -751,12 +773,15 @@
 /* MOBILE VIEW TRANSFORMATION (Standard SAP) */
 /* ============================================ */
 .zmcAppContainer .zmcMobileTable { display: none !important; }
+.zmcAppContainer .zmcFooterMobileDeleteBtn { display: none !important; }
 
 /* Ensure mobile/tablet devices show the mobile table. */
 @media (max-width: 1023px) {
     .zmcAppContainer .zmcDesktopTable { display: none !important; }
     .zmcAppContainer .zmcMobileTable { display: block !important; margin-top: 15px !important; }
-
+    .zmcAppContainer .zmcOptionBtnChange { display: none !important; }
+    .zmcAppContainer .zmcOptionBtnDelete { display: none !important; }
+    .zmcAppContainer .zmcFooterMobileDeleteBtn { display: inline-block !important; }
 
     .zmcAppContainer .zmcMobileTable .sapMListUl {
         background: transparent !important;
@@ -862,4 +887,231 @@
     padding: 8px !important;
     cursor: pointer !important;
     font-size: 1rem !important;
+}
+
+/* Mobile card background tweak: scoped to mobile cards only
+   - Set card background to #6A4FA3
+   - Keep input fields white and text readable */
+.zmcAppContainer .zmcMobileCard {
+    background: #6A4FA3 !important;
+    border-color: rgba(0,0,0,0.06) !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+}
+
+.zmcAppContainer .zmcMobileCard .zmcMobileCellTitle,
+.zmcAppContainer .zmcMobileCard .zmcMobileLbl,
+.zmcAppContainer .zmcMobileCard .sapMText,
+.zmcAppContainer .zmcMobileCard .sapMLabel {
+    color: #1a3554 !important; /* dark text inside white panel */
+}
+
+/* Ensure inputs keep a white background and dark text for readability */
+.zmcAppContainer .zmcMobileCard .sapMInputBaseContentWrapper,
+.zmcAppContainer .zmcMobileCard .sapMInputBase {
+    background: #ffffff !important;
+    border-color: rgba(0,0,0,0.12) !important;
+}
+
+.zmcAppContainer .zmcMobileCard .sapMInputBaseInner {
+    color: #1a3554 !important;
+    font-weight: 600 !important;
+}
+
+/* Keep expand icon dark to contrast with white panel — header strip will be purple */
+.zmcAppContainer .zmcMobileCard .zmcExpandIcon {
+    color: #1a3554 !important;
+}
+
+/* LIST ITEM: keep list item background transparent, render white panel as card */
+.zmcAppContainer .zmcMobileListItem,
+.zmcAppContainer .zmcMobileListItem .sapMListTblItem {
+    background: transparent !important;
+    margin-bottom: 16px !important;
+}
+
+/* Remove default blue focus/active outline on mobile cards */
+.zmcAppContainer .zmcMobileListItem.sapMLIBFocusable:focus,
+.zmcAppContainer .zmcMobileListItem.sapMLIBFocusable:focus-within,
+.zmcAppContainer .zmcMobileListItem.sapMLIBSelected,
+.zmcAppContainer .zmcMobileListItem.sapMLIBActive {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+}
+
+.zmcAppContainer .zmcMobileListItem .sapMLIBFocus {
+    display: none !important;
+}
+
+/* PANEL (card) styling: white interior with a purple header strip */
+.zmcAppContainer .zmcMobileCard {
+    position: relative;
+    background: #ffffff !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+    overflow: visible !important;
+    border: none !important; /* remove panel border to avoid double-edge mismatch */
+}
+
+/* Remove any top margin inside list item so panel sits flush */
+.zmcAppContainer .zmcMobileListItem .sapMPanel {
+    margin-top: 0 !important;
+}
+
+/* Purple header strip at the very top of the card */
+.zmcAppContainer .zmcMobileCard::before {
+    content: "";
+    position: absolute;
+    left: -3px; /* extend beyond edges to fully cover rounded corners */
+    right: -3px;
+    top: -3px;  /* sit over the panel edge for seamless look */
+    height: 20px; /* taller to hide white cutouts at corners */
+    background: #6A4FA3 !important;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    z-index: 5;
+}
+
+/* Add a subtle edge shadow so card still reads as a separate element */
+.zmcAppContainer .zmcMobileCard::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08) inset;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Ensure panel clips overflow so ::before fully overlays without white bleed */
+.zmcAppContainer .zmcMobileCard {
+    overflow: hidden !important;
+}
+
+/* Ensure the internal panel header area (if any) remains subtle */
+.zmcAppContainer .zmcMobileCard .sapMPanelHeader,
+.zmcAppContainer .zmcMobileCard .sapMPanelHdr {
+    background: transparent !important;
+    border: none !important;
+}
+
+/* Mobile detail dialog form breathing space */
+.zmcAppContainer .zmcMobileDetailForm {
+    padding-top: 0.25rem !important;
+    padding-bottom: 1rem !important;
+}
+
+.zmcAppContainer .zmcMobileDetailField {
+    margin-bottom: 0.55rem !important;
+}
+
+.zmcAppContainer .zmcMobileDetailField .zmcMobileLbl {
+    margin-bottom: 0.28rem !important;
+    font-size: 0.74rem !important;
+    letter-spacing: 0.02em !important;
+}
+
+.zmcAppContainer .zmcMobileDetailInput .sapMInputBaseContentWrapper {
+    min-height: 2rem !important;
+    border-radius: 6px !important;
+}
+
+.zmcAppContainer .zmcMobileDetailInput .sapMInputBaseInner {
+    height: 2rem !important;
+    line-height: 2rem !important;
+    font-size: 0.95rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Detail dialog is rendered in static area, so style via dialog class (not .zmcAppContainer scope) */
+.zmcMobileDetailDialog .zmcMobileDetailForm {
+    padding-top: 0.25rem !important;
+    padding-bottom: 1rem !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailField {
+    margin-bottom: 0.65rem !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailField .zmcMobileLbl {
+    margin-bottom: 0.3rem !important;
+    font-size: 0.74rem !important;
+    letter-spacing: 0.02em !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailInput .sapMInputBaseContentWrapper {
+    min-height: 2rem !important;
+    border-radius: 6px !important;
+    border-style: solid !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailInput .sapMInputBaseInner {
+    height: 2rem !important;
+    line-height: 2rem !important;
+    font-size: 0.94rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Hard override: compact mobile detail dialog fields + better breathing room */
+.zmcMobileDetailDialog .sapMDialogSection .sapMVBox > .sapMVBox {
+    margin-bottom: 0.8rem !important;
+}
+
+/* Root cause fix: add true side breathing space inside dialog content area */
+.zmcMobileDetailDialog .sapMDialogScrollCont {
+    padding: 0.6rem 0.65rem 0.8rem 0.65rem !important;
+    box-sizing: border-box !important;
+}
+
+.zmcMobileDetailDialog .sapMDialogSection {
+    padding: 0 !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailForm {
+    padding: 0 !important;
+}
+
+.zmcMobileDetailDialog .zmcMobileDetailField {
+    padding-left: 0.15rem !important;
+    padding-right: 0.15rem !important;
+    box-sizing: border-box !important;
+}
+
+.zmcMobileDetailDialog .sapMLabel {
+    font-size: 0.73rem !important;
+    margin-bottom: 0.32rem !important;
+    line-height: 1.1 !important;
+}
+
+.zmcMobileDetailDialog .sapMInputBaseContentWrapper {
+    min-height: 1.85rem !important;
+    height: 1.85rem !important;
+    border-radius: 6px !important;
+    border-width: 1px !important;
+    border-style: solid !important;
+}
+
+.zmcMobileDetailDialog .sapMInputBaseInner {
+    height: 1.85rem !important;
+    line-height: 1.85rem !important;
+    font-size: 0.92rem !important;
+    padding: 0 0.5rem !important;
+}
+
+/* Hide submit button on small/mobile viewports */
+@media (max-width: 600px) {
+    .zmcFooterSubmitBtn {
+        display: none !important;
+    }
+}
+
+/* Small lock icon for rows */
+.zmcLockIcon {
+    font-size: 1.05rem !important;
+    vertical-align: middle !important;
 }

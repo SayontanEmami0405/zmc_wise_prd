@@ -26,27 +26,26 @@
                     visible="{configModel>/isSubmitted}"/>
                 
                 <VBox class="zmcSection">
-                    <Text text="{i18n>inputScreen}" class="zmcSectionLabel"/>
                     <VBox class="zmcInputCard">
                         <HBox class="zmcInputRow" renderType="Bare">
-                            
-                            <!-- Material Code -->
-                            <VBox class="zmcFieldBox zmcFieldBoxMaterial">
+
+                            <!-- Posting date (Budat) — filters OrderSet / process order -->
+                            <VBox class="zmcFieldBox zmcFieldBoxDate">
                                 <layoutData>
-                                    <FlexItemData growFactor="2" baseSize="14rem"/>
+                                    <FlexItemData growFactor="1" baseSize="11rem"/>
                                 </layoutData>
-                                <Label text="{i18n>materialCode} *" class="zmcLabel"/>
-                                <Input
-                                    id="inpMaterial"
-                                    value="{inputModel>/MATNR}"
-                                    change="onMaterialChange"
-                                    showValueHelp="true"
-                                    valueHelpRequest="onMaterialValueHelp"
+                                <Label text="{i18n>postingDate} *" class="zmcLabel"/>
+                                <DatePicker
+                                    id="inpBudat"
+                                    value="{inputModel>/Budat}"
+                                    displayFormat="short"
+                                    valueFormat="yyyy-MM-dd" 
+                                    change="onBudatChange"
                                     width="100%"
                                     editable="{= !${configModel>/isSubmitted} }"
                                     class="zmcInput"/>
                             </VBox>
-
+                            
                             <!-- Plant -->
                             <VBox class="zmcFieldBox zmcFieldBoxPlant">
                                 <layoutData>
@@ -56,24 +55,12 @@
                                 <Input
                                     id="inpPlant"
                                     value="{inputModel>/WERKS}"
-                                    change="onPlantChange"
+                                    change="onMaterialPlantChange"
+                                    showSuggestion="true"
+                                    filterSuggests="false"
+                                    suggest="onPlantSuggest"
                                     showValueHelp="true"
                                     valueHelpRequest="onPlantValueHelp"
-                                    width="100%"
-                                    editable="{= !${configModel>/isSubmitted} }"
-                                    class="zmcInput"/>
-                            </VBox>
-
-                            <!-- Batch -->
-                            <VBox class="zmcFieldBox zmcFieldBoxBatch">
-                                <layoutData>
-                                    <FlexItemData growFactor="2" baseSize="14rem"/>
-                                </layoutData>
-                                <Label text="{i18n>batch} *" class="zmcLabel"/>
-                                <Input
-                                    id="inpBatch"
-                                    value="{inputModel>/CHARG}"
-                                    change="onBatchChange"
                                     width="100%"
                                     editable="{= !${configModel>/isSubmitted} }"
                                     class="zmcInput"/>
@@ -88,9 +75,44 @@
                                 <Input
                                     id="inpProcessOrder"
                                     value="{inputModel>/AUFNR}"
-                                    editable="false"
+                                    showSuggestion="true"
+                                    filterSuggests="false"
+                                    suggest="onProcessOrderSuggest"
+                                    suggestionItemSelected="onProcessOrderSuggestionSelected"
+                                    change="onProcessOrderChange"
+                                    showValueHelp="true"
+                                    valueHelpRequest="onProcessOrderValueHelp"
                                     width="100%"
-                                    class="zmcInput zmcInputReadOnly"/>
+                                    editable="{= !${configModel>/isSubmitted} }"
+                                    class="zmcInput"/>
+                            </VBox>
+
+                            <!-- Batch -->
+                            <VBox class="zmcFieldBox zmcFieldBoxBatch">
+                                <layoutData>
+                                    <FlexItemData growFactor="2" baseSize="14rem"/>
+                                </layoutData>
+                                <Label text="{i18n>batch} *" class="zmcLabel"/>
+                                <Input
+                                    id="inpBatch"
+                                    value="{inputModel>/CHARG}"
+                                    width="100%"
+                                    editable="false"
+                                    class="zmcInput"/>
+                            </VBox>
+
+                            <!-- Material Code -->
+                            <VBox class="zmcFieldBox zmcFieldBoxMaterial">
+                                <layoutData>
+                                    <FlexItemData growFactor="2" baseSize="14rem"/>
+                                </layoutData>
+                                <Label text="{i18n>materialCode} *" class="zmcLabel"/>
+                                <Input
+                                    id="inpMaterial"
+                                    value="{= ${inputModel>/MATNR} ? (${inputModel>/MAKTX} ? ${inputModel>/MATNR} + ' (' + ${inputModel>/MAKTX} + ')' : ${inputModel>/MATNR}) : '' }"
+                                    width="100%"
+                                    editable="false"
+                                    class="zmcInput"/>
                             </VBox>
                             
                         </HBox>
@@ -98,24 +120,13 @@
                 </VBox>
 
                 <VBox class="zmcSection">
-                    <Text text="{i18n>entryScreen}" class="zmcSectionLabel"/>
+                    <!-- <Text text="{i18n>entryScreen}" class="zmcSectionLabel"/> -->
                     <VBox class="zmcEntryCard">
                         <!-- Header: Title + Manage Columns on same row; Timer below -->
                         <VBox class="zmcTableHeaderRow">
-                            <!-- Row 1: Title (left) + Manage Columns (right) -->
-                            <HBox justifyContent="SpaceBetween" alignItems="Center" width="100%" class="zmcTableHeaderTitleRow">
-                                <Title text="{i18n>resourceDowntimeTitle}" level="H5" class="zmcTableTitle"/>
-                            </HBox>
-                            <!-- Row 2: Timer (centered, full-width) -->
-                            <HBox justifyContent="Center" alignItems="Center" width="100%" class="zmcTimerWrapper">
-                                <HBox 
-                                    alignItems="Center" 
-                                    class="{= ${configModel>/timerUrgency} === 'Critical' ? 'zmcTimerPill zmcTimerCritical' : ${configModel>/timerUrgency} === 'Urgent' ? 'zmcTimerPill zmcTimerUrgent' : 'zmcTimerPill' }"
-                                    visible="{= ${configModel>/remainingTime} !== '' }">
-                                    <core:Icon src="sap-icon://fiori-timer" class="zmcTimerIcon"/>
-                                    <Text text="{i18n>expiresIn}" class="zmcTimerLabel"/>
-                                    <Text text="{configModel>/remainingTime}" class="zmcTimerValue"/>
-                                </HBox>
+                            <HBox justifyContent="Start" alignItems="Center" width="100%" class="zmcTableSubTitleRow">
+                                <Text text="{= 'Qty: ' + (${inputModel>/orderMengeLimit} || '0')}" class="zmcSmallText"/>
+                                <Text text="{= 'Overall OEE: ' + ${tableModel>/overallOee} + '%'}" class="zmcSmallText zmcOverallOee"/>
                             </HBox>
                         </VBox>
                         
@@ -128,8 +139,8 @@
                             showNoData="true"
                             noData="No data available. Click 'Add Row' to create a new entry."
                             enableSelectAll="false"
-                            visibleRowCountMode="Auto"
-                            visibleRowCount="5"
+                            visibleRowCountMode="Fixed"
+                            visibleRowCount="8"
                             rowHeight="32"
                             columnHeaderHeight="60"
                             enableColumnReordering="false"
@@ -144,7 +155,7 @@
                                         <CheckBox 
                                             selected="{tableModel>selected}"
                                             select="onRowCheckboxSelect"
-                                            enabled="{= !${configModel>/isSubmitted} }"
+                                            enabled="{= !${configModel>/isSubmitted} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcRowCheckbox"/>
                                     </t:template>
                                 </t:Column>
@@ -163,15 +174,15 @@
                                 </t:Column>
 
                                 <!-- Column 2: Resource With Description -->
-                                <t:Column width="220px" hAlign="Begin" resizable="false">
+                                <t:Column width="320px" hAlign="Begin" resizable="false">
                                     <Label text="{i18n>resourceWithDesc}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
                                         <Input 
-                                            value="{tableModel>ARBPL_DESC}" 
+                                            value="{= ${tableModel>ARBPL} ? (${tableModel>ARBPL_DESC} ? (${tableModel>ARBPL} + ' (' + ${tableModel>ARBPL_DESC} + ')') : ${tableModel>ARBPL}) : ${tableModel>ARBPL_DESC} }" 
                                             textAlign="Begin"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
-                                            class="zmcTableInput"/>
+                                            editable="false"
+                                            class="zmcTableInput zmcTableInputReadOnly"/>
                                     </t:template>
                                 </t:Column>
 
@@ -194,10 +205,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>MENGE}" 
+                                            liveChange="onOEEDependentLiveChange"
                                             change="onQuantityChange" 
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -211,7 +223,7 @@
                                             change="onEqpBreakdownChange" 
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -225,7 +237,7 @@
                                             change="onTotDownTimeChange" 
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="false"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -243,12 +255,12 @@
                                     </t:template>
                                 </t:Column>
 
-                                <!-- Column 8: Planned Down Time (Min) -->
+                                <!-- Column 8: Length of Break (Min) -->
                                 <t:Column width="196px" hAlign="End" resizable="false">
-                                    <Label text="{i18n>plannedDownTime}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <Label text="{i18n>lengthOfBreak}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
                                         <Input 
-                                            value="{tableModel>ZPL_DT}" 
+                                            value="{tableModel>PADAUR}" 
                                             editable="false" 
                                             textAlign="End"
                                             width="100%"
@@ -257,14 +269,41 @@
                                 </t:Column>
 
                                 <!-- Column 9: Priority In Other Line (Min) -->
-                                <t:Column width="195px" hAlign="End" resizable="false">
+                                <t:Column width="195px" hAlign="Begin" resizable="false">
                                     <Label text="{i18n>priorityInOtherLine}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
+                                        <ComboBox
+                                            selectedKey="{tableModel>PRIORITY}"
+                                            items="{
+                                                path: 'tableModel>PriorityOptions',
+                                                templateShareable: false
+                                            }"
+                                            selectionChange="onPriorityDropdownChange"
+                                            textAlign="Begin"
+                                            width="100%"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                            class="zmcTableInput"
+                                            showSecondaryValues="true">
+                                            <core:ListItem
+                                                key="{tableModel>Arbpl}"
+                                                text="{tableModel>Arbpl}"
+                                                additionalText="{tableModel>KtextUp}"/>
+                                        </ComboBox>
+                                    </t:template>
+                                </t:Column>
+
+                                <!-- Column 9.1: Priority In Minutes -->
+                                <t:Column width="150px" hAlign="End" resizable="false">
+                                    <Label text="{i18n>priorityInMinutes}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <t:template>
                                         <Input 
-                                            value="{tableModel>PRIORITY}" 
+                                            value="{tableModel>ZpriorityOlUom}" 
+                                            liveChange="onOEEDependentLiveChange"
+                                            change="onPriorityMinutesChange"
+                                            type="Number"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} &amp;&amp; ${tableModel>PRIORITY} !== '' &amp;&amp; ${tableModel>PRIORITY} !== '0' &amp;&amp; ${tableModel>PRIORITY} !== '0.00' &amp;&amp; ${tableModel>PRIORITY} !== null }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -275,9 +314,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZEQP_BREAK_TOTAL}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -288,9 +329,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZUTILITY_FAIL_DT}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -301,9 +344,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZCUT_BLADE_DT}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -314,9 +359,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZCHANGEOVER_DT}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -327,9 +374,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZFILL_BULK_DT}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -340,9 +389,11 @@
                                     <t:template>
                                         <Input 
                                             value="{tableModel>ZPM_STOCK_DT}" 
+                                            liveChange="onShutdownComponentLiveChange"
+                                            change="onShutdownComponentChange"
                                             textAlign="End"
                                             width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
                                             class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
@@ -352,7 +403,7 @@
                                     <Label text="{i18n>shift}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
                                         <Input
-                                            value="{= ${tableModel>ZSHIFT} === 'SHIFT_1' ? 'Shift - 1' : ${tableModel>ZSHIFT} === 'SHIFT_2' ? 'Shift - 2' : ${tableModel>ZSHIFT} === 'SHIFT_3' ? 'Shift - 3' : '' }"
+                                            value="{= ${tableModel>ZSHIFT} === 'SHIFT_1' ? 'Shift - 1' : ${tableModel>ZSHIFT} === 'SHIFT_2' ? 'Shift - 2' : ${tableModel>ZSHIFT} === 'SHIFT_3' ? 'Shift - 3' : ${tableModel>ZSHIFT} }"
                                             editable="false"
                                             textAlign="Center"
                                             width="100%"
@@ -360,306 +411,295 @@
                                     </t:template>
                                 </t:Column>
 
-                                <!-- Custom Column Slot 1 -->
-                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/0/visible}">
-                                    <Label text="{columnConfig>/columns/0/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                <!-- Column 16b: Qty Multiple -->
+                                <t:Column width="120px" hAlign="Center" resizable="false">
+                                    <Label text="{i18n>qtyMultiple}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
-                                        <Input value="{tableModel>Custom1}" textAlign="Begin" width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                        <Select
+                                            selectedKey="{tableModel>QUAN_MUL}"
+                                            change="onQtyMultipleChange"
+                                            width="100%"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                            class="zmcTableInput">
+                                            <core:Item key="" text=""/>
+                                            <core:Item key="(1+1)" text="(1+1)"/>
+                                        </Select>
                                     </t:template>
                                 </t:Column>
 
-                               
-                                <!-- Custom Column Slot 2 -->
-                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/1/visible}">
-                                    <Label text="{columnConfig>/columns/1/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                <!-- Column 17: Remark -->
+                                <t:Column width="150px" hAlign="Begin" resizable="false">
+                                    <Label text="Remark" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
-                                        <Input value="{tableModel>Custom2}" textAlign="Begin" width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                        <Input
+                                            value="{= ${tableModel>Remarks} ? (${tableModel>Remarks}.length > 25 ? ${tableModel>Remarks}.substring(0,25) + '...' : ${tableModel>Remarks}) : '' }"
+                                            showValueHelp="true"
+                                            valueHelpOnly="true"
+                                            valueHelpRequest="onRemarkPress"
+                                            tooltip="{tableModel>Remarks}"
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                            textAlign="Begin"
+                                            width="100%"
+                                            class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
 
-                                <!-- Custom Column Slot 3 -->
-                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/2/visible}">
-                                    <Label text="{columnConfig>/columns/2/label}" wrapping="true" class="zmcHeaderLabel"/>
+                                <!-- Column 18: OEE % -->
+                                <t:Column width="120px" hAlign="End" resizable="false" visible="false">
+                                    <Label text="OEE %" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
-                                        <Input value="{tableModel>Custom3}" textAlign="Begin" width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
+                                        <Input
+                                            value="{tableModel>Oee}"
+                                            editable="false"
+                                            textAlign="End"
+                                            width="100%"
+                                            class="zmcTableInput zmcTableInputReadOnly"/>
                                     </t:template>
                                 </t:Column>
 
-                                <!-- Custom Column Slot 4 -->
-                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/3/visible}">
-                                    <Label text="{columnConfig>/columns/3/label}" wrapping="true" class="zmcHeaderLabel"/>
-                                    <t:template>
-                                        <Input value="{tableModel>Custom4}" textAlign="Begin" width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
-                                    </t:template>
-                                </t:Column>
-
-                                <!-- Custom Column Slot 5 -->
-                                <t:Column width="180px" hAlign="Begin" resizable="false" visible="{columnConfig>/columns/4/visible}">
-                                    <Label text="{columnConfig>/columns/4/label}" wrapping="true" class="zmcHeaderLabel"/>
-                                    <t:template>
-                                        <Input value="{tableModel>Custom5}" textAlign="Begin" width="100%"
-                                            editable="{= !${configModel>/isSubmitted} }" class="zmcTableInput"/>
-                                    </t:template>
-                                </t:Column>
+                                <!-- Dynamic Columns will be injected here by the controller -->
                             </t:columns>
                         </t:Table>
                         </ScrollContainer>
 
-                        <!-- MOBILE RESPONSIVE TABLE (SAP STANDARD) - Hidden on Desktop -->
-                        <Table 
+                        <!-- MOBILE: render each row as an independent card (Panel) for clearer mobile UX -->
+                        <List
                             id="mobileTable"
-                            items="{tableModel>/rows}" 
-                            noDataText="No data available" 
+                            items="{tableModel>/rows}"
+                            noDataText="No data available"
                             class="zmcMobileTable"
                             growing="true"
                             growingThreshold="20"
-                            showSeparators="Inner"
-                            backgroundDesign="Solid"
-                            mode="None">
-                            <columns>
-                                <!-- Column 1: Always visible - contains checkbox + CRSSKU + arrow -->
-                                <Column hAlign="Begin" id="mobileColMaterial" />
-                            </columns>
-                            
+                            showSeparators="None"
+                            backgroundDesign="Transparent"
+                            itemPress="onMobileCardPress">
+
                             <items>
-                                <ColumnListItem class="zmcMobileRow" type="Inactive">
-                                    <cells>
-                                        <!-- Cell 1: Always-visible + expandable sections in one cell -->
-                                        <VBox width="100%">
-                                            <HBox alignItems="Center" justifyContent="SpaceBetween" width="100%">
-                                                <HBox alignItems="Center">
-                                                    <CheckBox selected="{tableModel>selected}" select="onRowCheckboxSelect" enabled="{= !${configModel>/isSubmitted} }" class="sapUiTinyMarginEnd" />
-                                                    <Text text="{tableModel>ZSKUGRCODECRS}" class="zmcMobileCellTitle"/>
+                                <CustomListItem type="Active" press="onMobileCardPress" class="zmcMobileListItem">
+                                    <Panel class="zmcMobileCard sapUiSmallMarginBottom sapUiResponsiveMargin sapUiContentPadding" headerDesign="Title" expandable="false">
+                                        <content>
+                                            <VBox width="100%">
+                                                <HBox alignItems="Center" justifyContent="SpaceBetween" width="100%">
+                                                    <HBox alignItems="Center">
+                                                        <CheckBox selected="{tableModel>selected}" select="onRowCheckboxSelect" enabled="{= !${configModel>/isSubmitted} &amp;&amp; !${tableModel>timeWindowExpired} }" class="sapUiTinyMarginEnd" />
+                                                    </HBox>
                                                 </HBox>
-                                                <core:Icon
-                                                    src="{= ${tableModel>expanded} ? 'sap-icon://slim-arrow-up' : 'sap-icon://slim-arrow-down' }"
-                                                    color="#1c3a6e"
-                                                    press="onToggleMobileRow"
-                                                    class="sapUiSmallMarginBegin zmcExpandIcon"/>
-                                            </HBox>
-                                            
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>resourceWithDesc}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ARBPL_DESC}" 
-                                                    textAlign="Begin" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
-                                            
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>plantHeader}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>WERKS}" 
-                                                    editable="false" 
-                                                    textAlign="Center" 
-                                                    width="100%"
-                                                    class="zmcTableInputReadOnly"/>
-                                            </VBox>
-                                            
-                                            <VBox visible="{= !!${tableModel>expanded} }" width="100%" class="zmcMobileExpandedGroup">
-                                            
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>qty}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>MENGE}" 
-                                                    change="onQuantityChange" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
-                                            
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>eqpBreakdownNos}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZEQP_NO_DT}" 
-                                                    change="onEqpBreakdownChange" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>totalShutdownTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZTOT_DT}" 
-                                                    change="onTotDownTimeChange" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                <VBox class="sapUiSmallMarginTop" width="100%">
+                                                    <Label text="Resource" class="zmcMobileLbl"/>
+                                                    <Text text="{tableModel>ARBPL}" class="zmcMobileCellDesc"/>
+                                                </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>totalPlannedDownTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZTOT_PLANNED_DT}" 
-                                                    editable="false" 
-                                                    textAlign="End" 
-                                                    width="100%"
-                                                    class="zmcTableInputReadOnly"/>
-                                            </VBox>
+                                                <VBox class="sapUiSmallMarginTop" width="100%">
+                                                    <Label text="Resource Description" class="zmcMobileLbl"/>
+                                                    <Text text="{tableModel>ARBPL_DESC}" wrapping="true" maxLines="3" class="zmcMobileCellDesc"/>
+                                                </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>plannedDownTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZPL_DT}" 
-                                                    editable="false" 
-                                                    textAlign="End" 
-                                                    width="100%"
-                                                    class="zmcTableInputReadOnly"/>
-                                            </VBox>
+                                                <VBox visible="{= !!${tableModel>expanded} }" width="100%" class="zmcMobileExpandedGroup sapUiSmallMarginTop">
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>priorityInOtherLine}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>PRIORITY}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>eqpBreakdownNos}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZEQP_NO_DT}"
+                                                            change="onEqpBreakdownChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>totalEqpBreakdownTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZEQP_BREAK_TOTAL}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>totalShutdownTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZTOT_DT}"
+                                                            change="onTotDownTimeChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="false"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>utilityFailureTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZUTILITY_FAIL_DT}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>totalPlannedDownTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZTOT_PLANNED_DT}"
+                                                            editable="false"
+                                                            textAlign="End"
+                                                            width="100%"
+                                                            class="zmcTableInputReadOnly"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>cuttingBladeChangeTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZCUT_BLADE_DT}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>lengthOfBreak}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>PADAUR}"
+                                                            editable="false"
+                                                            textAlign="End"
+                                                            width="100%"
+                                                            class="zmcTableInputReadOnly"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>changeoverTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZCHANGEOVER_DT}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>priorityInOtherLine}" class="zmcMobileLbl"/>
+                                                        <ComboBox
+                                                            selectedKey="{tableModel>PRIORITY}"
+                                                            items="{
+                                                                path: 'tableModel>PriorityOptions',
+                                                                templateShareable: false
+                                                            }"
+                                                            selectionChange="onPriorityDropdownChange"
+                                                            textAlign="Begin"
+                                                            width="100%"
+                                                            change="onPriorityChange"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                                            showSecondaryValues="true">
+                                                            <core:ListItem
+                                                                key="{tableModel>Arbpl}"
+                                                                text="{tableModel>Arbpl}"
+                                                                additionalText="{tableModel>KtextUp}"/>
+                                                        </ComboBox>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>fillingBulkNotAvailableTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZFILL_BULK_DT}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>priorityInMinutes}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZpriorityOlUom}"
+                                                            liveChange="onOEEDependentLiveChange"
+                                                            change="onPriorityMinutesChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} &amp;&amp; ${tableModel>PRIORITY} !== '' &amp;&amp; ${tableModel>PRIORITY} !== '0' &amp;&amp; ${tableModel>PRIORITY} !== '0.00' &amp;&amp; ${tableModel>PRIORITY} !== null }"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>pmStockOutAtShopFloorTime}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{tableModel>ZPM_STOCK_DT}" 
-                                                    textAlign="End" 
-                                                    type="Number" 
-                                                    width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>totalEqpBreakdownTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZEQP_BREAK_TOTAL}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                <Label text="{i18n>shift}" class="zmcMobileLbl"/>
-                                                <Input 
-                                                    value="{= ${tableModel>ZSHIFT} === 'SHIFT_1' ? 'Shift - 1' : ${tableModel>ZSHIFT} === 'SHIFT_2' ? 'Shift - 2' : ${tableModel>ZSHIFT} === 'SHIFT_3' ? 'Shift - 3' : '' }" 
-                                                    editable="false" 
-                                                    textAlign="Center" 
-                                                    width="100%"
-                                                    class="zmcTableInputReadOnly"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>utilityFailureTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZUTILITY_FAIL_DT}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <!-- Custom Column Slot 1 - Mobile -->
-                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/0/visible}">
-                                                <Label text="{columnConfig>/columns/0/label}" class="zmcMobileLbl"/>
-                                                <Input value="{tableModel>Custom1}" textAlign="Begin" width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>cuttingBladeChangeTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZCUT_BLADE_DT}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <!-- Custom Column Slot 2 - Mobile -->
-                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/1/visible}">
-                                                <Label text="{columnConfig>/columns/1/label}" class="zmcMobileLbl"/>
-                                                <Input value="{tableModel>Custom2}" textAlign="Begin" width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>changeoverTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZCHANGEOVER_DT}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <!-- Custom Column Slot 3 - Mobile -->
-                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/2/visible}">
-                                                <Label text="{columnConfig>/columns/2/label}" class="zmcMobileLbl"/>
-                                                <Input value="{tableModel>Custom3}" textAlign="Begin" width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>fillingBulkNotAvailableTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZFILL_BULK_DT}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <!-- Custom Column Slot 4 - Mobile -->
-                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/3/visible}">
-                                                <Label text="{columnConfig>/columns/3/label}" class="zmcMobileLbl"/>
-                                                <Input value="{tableModel>Custom4}" textAlign="Begin" width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>pmStockOutAtShopFloorTime}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>ZPM_STOCK_DT}"
+                                                            liveChange="onShutdownComponentLiveChange"
+                                                            change="onShutdownComponentChange"
+                                                            textAlign="End"
+                                                            type="Number"
+                                                            width="100%"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"/>
+                                                    </VBox>
 
-                                            <!-- Custom Column Slot 5 - Mobile -->
-                                            <VBox class="sapUiSmallMarginBottom" width="100%" visible="{columnConfig>/columns/4/visible}">
-                                                <Label text="{columnConfig>/columns/4/label}" class="zmcMobileLbl"/>
-                                                <Input value="{tableModel>Custom5}" textAlign="Begin" width="100%"
-                                                    editable="{= !${configModel>/isSubmitted} }"/>
-                                            </VBox>
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="{i18n>shift}" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{= ${tableModel>ZSHIFT} === 'SHIFT_1' ? 'Shift - 1' : ${tableModel>ZSHIFT} === 'SHIFT_2' ? 'Shift - 2' : ${tableModel>ZSHIFT} === 'SHIFT_3' ? 'Shift - 3' : ${tableModel>ZSHIFT} }"
+                                                            editable="false"
+                                                            textAlign="Center"
+                                                            width="100%"
+                                                            class="zmcTableInputReadOnly"/>
+                                                    </VBox>
 
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
+                                                        <Label text="Remark" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{= ${tableModel>Remarks} ? (${tableModel>Remarks}.length > 25 ? ${tableModel>Remarks}.substring(0,25) + '...' : ${tableModel>Remarks}) : '' }"
+                                                            showValueHelp="true"
+                                                            valueHelpOnly="true"
+                                                            valueHelpRequest="onRemarkPress"
+                                                            tooltip="{tableModel>Remarks}"
+                                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                                            textAlign="Begin"
+                                                            width="100%" />
+                                                    </VBox>
+
+                                                    <VBox class="sapUiSmallMarginBottom" width="100%" visible="false">
+                                                        <Label text="OEE %" class="zmcMobileLbl"/>
+                                                        <Input
+                                                            value="{tableModel>Oee}"
+                                                            editable="false"
+                                                            textAlign="End"
+                                                            width="100%"
+                                                            class="zmcTableInputReadOnly"/>
+                                                    </VBox>
+
+                                                    <!-- Dynamic Columns will be injected here by the controller -->
+                                                    <VBox id="mobileDynamicFieldsContainer" width="100%" />
+
+                                                </VBox>
                                             </VBox>
-                                        </VBox>
-                                    </cells>
-                                </ColumnListItem>
+                                        </content>
+                                    </Panel>
+                                </CustomListItem>
                             </items>
-                        </Table>
+                        </List>
 
-
-                        <HBox class="zmcAddRowArea" alignItems="Center">
-                            <Button 
-                                text="{i18n>addRow}" 
-                                icon="sap-icon://add" 
-                                type="Transparent" 
-                                enabled="{= !${configModel>/timerExpired} &amp;&amp; !${configModel>/isSubmitted} }"
-                                press="onAddRow" 
-                                class="zmcAddRowBtn"/>
-                        </HBox>
 
                         <HBox class="zmcOptionRow" alignItems="Center" renderType="Bare">
                             <Button 
                                 text="{i18n>change}" 
                                 icon="sap-icon://edit"
-                                enabled="{= ${tableModel>/hasSelection} &amp;&amp; !${configModel>/timerExpired} &amp;&amp; !${configModel>/isSubmitted} }" 
+                                enabled="{= ${tableModel>/hasSelection} &amp;&amp; !${configModel>/isSubmitted} &amp;&amp; (${configModel>/isSuperAdmin} || !${configModel>/selectedRowExpired}) }" 
                                 press="onChangeRow" 
                                 class="zmcOptionBtn zmcOptionBtnChange"/>
                             <Button 
                                 text="{i18n>delete}" 
                                 icon="sap-icon://delete"
-                                enabled="{= ${tableModel>/hasSelection} &amp;&amp; !${configModel>/timerExpired} &amp;&amp; !${configModel>/isSubmitted} }" 
+                                enabled="{= ${tableModel>/hasSelection} &amp;&amp; !${configModel>/isSubmitted} &amp;&amp; (${configModel>/isSuperAdmin} || !${configModel>/selectedRowExpired}) }" 
                                 press="onDeleteRow" 
                                 class="zmcOptionBtn zmcOptionBtnDelete"/>
                         </HBox>
@@ -671,17 +711,25 @@
             <OverflowToolbar>
                 <ToolbarSpacer/>
                 <Button 
+                    text="{i18n>delete}" 
+                    icon="sap-icon://delete"
+                    type="Reject"
+                    enabled="{= ${tableModel>/hasSelection} &amp;&amp; !${configModel>/isSubmitted} &amp;&amp; (${configModel>/isSuperAdmin} || !${configModel>/selectedRowExpired}) }" 
+                    press="onDeleteRow" 
+                    class="zmcFooterDeleteBtn zmcFooterMobileDeleteBtn"/>
+                <Button 
                     text="{i18n>submitByUser}" 
                     type="Emphasized" 
                     icon="sap-icon://accept"
                     press="onFinalSubmit"
-                    enabled="{= !${configModel>/isSubmitted} &amp;&amp; !${configModel>/timerExpired} }"/>
+                    enabled="{= ${tableModel>/hasRows} &amp;&amp; !${configModel>/isSubmitted} &amp;&amp; (${configModel>/isSuperAdmin} || !${configModel>/hasExpiredRows}) }"
+                    class="zmcFooterSubmitBtn"/>
                 <Button 
                     text="{i18n>manageColumns}" 
                     icon="sap-icon://add"
                     type="Emphasized"
-                    visible="{configModel>/isAdmin}"
-                    enabled="{= !${configModel>/isSubmitted} }"
+                    visible="{= ${configModel>/isAdmin} || ${configModel>/isSuperAdmin} }"
+                    enabled="{= ${tableModel>/hasRows} &amp;&amp; !${configModel>/isSubmitted} &amp;&amp; (${configModel>/isSuperAdmin} || !${configModel>/hasExpiredRows}) }"
                     press="onManageColumns"
                     class="zmcFooterAdminBtn"/>
             </OverflowToolbar>

@@ -14,3 +14,13 @@ framework:
     - name: sap.ui.layout
     - name: sap.f
     - name: themelib_sap_fiori_3
+server:
+  customMiddleware:
+    - name: fiori-tools-proxy
+      afterMiddleware: compression
+      configuration:
+        ignoreCertErrors: false
+        backend:
+          - path: /sap
+            url: http://ppcuser:443
+            destination: EDS
