@@ -1063,10 +1063,15 @@ sap.ui.define([
             var sDate = inputModel.getProperty("/Budat");
             var sBudat = convertToODataDate(sDate);
 
-            // If ANY row has Qty Multiple set to (1+1), every row's payload sends QuanMul = "X",
-            // even though the dropdown itself stays per-row/visual-only in the UI.
-            var bAnyRowHasQuanMul = rows.some(function (row) {
+            // If ANY row has Qty Multiple set to (1+1) or (N+29), every row's payload sends
+            // QuanMul = "X" / "Y" respectively, even though the dropdown itself stays
+            // per-row/visual-only in the UI. Mixing both options is blocked before this runs
+            // (see _checkQuanMulMix), so at most one of these is ever true.
+            var bAnyRowHasOnePlusOne = rows.some(function (row) {
                 return row.QUAN_MUL === "(1+1)";
+            });
+            var bAnyRowHasNPlus29 = rows.some(function (row) {
+                return row.QUAN_MUL === "(N+29)";
             });
 
             return rows.map(function (row, index) {
@@ -1085,10 +1090,11 @@ sap.ui.define([
                     // "Zskugrodecrs": row.ZSKUGRCODECRS || "",
                     // "ArbplDesc": row.ARBPL_DESC || "",
                     "Menge": String(row.MENGE || ""),
-                    "QuanMul": bAnyRowHasQuanMul ? "X" : "",
+                    "QuanMul": bAnyRowHasOnePlusOne ? "X" : (bAnyRowHasNPlus29 ? "Y" : ""),
                     "ZeqpNoDt": String(row.ZEQP_NO_DT || ""),
                     "ZtotDt": String(row.ZTOT_DT || ""),
-                    "ZplTdt": String(row.ZTOT_PLANNED_DT || ""),
+                    "ZbreakTime": String(parseFloat(row.ZBREAK_TIME) || 0),
+                    "ZplTdt": String(parseFloat(row.ZBREAK_TIME) || 0),
                     // "ZplDt": String(row.ZPL_DT || ""),
                     "ZpriorityOl": String(row.PRIORITY || ""),
                     "ZpriorityOlUom": String(row.ZpriorityOlUom || ""),
@@ -1098,7 +1104,7 @@ sap.ui.define([
                     "Zchangeovr": String(row.ZCHANGEOVER_DT || ""),
                     "ZfillBulk": String(row.ZFILL_BULK_DT || ""),
                     "ZpmStk": String(row.ZPM_STOCK_DT || ""),
-                    "Padauer": parseInt(row.PADAUR || 0, 10),
+                    "Padauer": 0,
                     "Kaptprog": String(row.Kaptprog || row.ZSHIFT || "A"),
                     "Budat": sBudat,
                     "CputmMkpf": this._normalizeODataTimeDuration(row.CPUTM_MKPF || this._currentTimeAsHHMMSS()),
@@ -1157,7 +1163,8 @@ sap.ui.define([
                 WERKS: plant,
                 ZTOT_PLANNED_DT: "0",
                 ZPL_DT: "0",
-                ZSHIFT: "SHIFT_1"
+                ZSHIFT: "SHIFT_1",
+                ZBREAK_TIME: ""
             };
         },
 
@@ -1363,7 +1370,19 @@ sap.ui.define([
         // and the value saved to the backend always stay as the user typed it.
         _getEffectiveQty: function (oRow) {
             var nQty = this._toNumberSafe(oRow && oRow.MENGE);
-            return (oRow && oRow.QUAN_MUL === "(1+1)") ? nQty * 2 : nQty;
+            if (oRow && oRow.QUAN_MUL === "(1+1)") {
+                return nQty * 2;
+            }
+            if (oRow && oRow.QUAN_MUL === "(N+29)") {
+                return nQty + 29;
+            }
+            return nQty;
+        },
+
+        _checkQuanMulMix: function (rows) {
+            var bAnyOnePlusOne = (rows || []).some(function (row) { return row.QUAN_MUL === "(1+1)"; });
+            var bAnyNPlus29 = (rows || []).some(function (row) { return row.QUAN_MUL === "(N+29)"; });
+            return (bAnyOnePlusOne && bAnyNPlus29) ? "Select either (1+1) or (N+29), not both." : null;
         },
 
         _validateEqpBreakdown: function (oRow) {
@@ -2378,9 +2397,17 @@ sap.ui.define([
                         String(parseFloat(oBackendRow.ZplTdt || 0))
                     );
 
+                    // Break Time is now user-entered and starts blank on a new row; the
+                    // group total already booked in the DB is kept separately in
+                    // ZBREAK_BOOKED for the cumulative limit check (see _validateBreakTime).
                     tableModel.setProperty(
-                        sPath + "/PADAUR",
-                        String(parseFloat(oBackendRow.Padauer || 0))
+                        sPath + "/ZBREAK_TIME",
+                        ""
+                    );
+
+                    tableModel.setProperty(
+                        sPath + "/ZBREAK_BOOKED",
+                        parseFloat(oBackendRow.ZbreakTime || 0)
                     );
 
                     tableModel.setProperty(
@@ -2681,25 +2708,19 @@ sap.ui.define([
          * Table input field handlers
          */
         /**
-         * Max Priority in Minutes allowed for a row = remaining ShiftTime minus break.
-         * The break (PADAUR) is deducted only when the machine still has its full shift
-         * (ShiftTime === order ShiftDuration); otherwise it was already taken in an
-         * earlier entry. Same rule as the Operating Time check in onFinalSubmit.
+         * Max Priority in Minutes allowed for a row = remaining ShiftTime.
+         * Break Time is no longer nested into this limit: it is its own separate
+         * deduction in the Operating Time formula (see _calculateOEE).
          * Returns null when ShiftTime is not loaded (check is skipped).
          */
         _getPriorityLimit: function (oRow) {
-            var oInput = this.getView().getModel("inputModel");
-            var nShiftDuration = this._toNumberSafe(oInput ? (oInput.getProperty("/shiftDuration") || oInput.getProperty("/ShiftDuration")) : 0);
             var vShiftTime = oRow.ShiftTime || oRow.Shifttime || oRow.SHIFTTIME;
-            var nShiftTime = this._toNumberSafe(vShiftTime);
-            var nBreak = this._toNumberSafe(oRow.PADAUR);
 
             // Not loaded (empty) -> skip. "0000" means no time left and is still checked.
             if (vShiftTime === undefined || vShiftTime === null || String(vShiftTime).trim() === "") {
                 return null;
             }
-            var bFullShift = !(nShiftDuration > 0) || nShiftTime === nShiftDuration;
-            return nShiftTime - (bFullShift ? nBreak : 0);
+            return this._toNumberSafe(vShiftTime);
         },
 
         /**
@@ -2784,7 +2805,7 @@ sap.ui.define([
             var nQty = this._getEffectiveQty(oRow);
             var nSpeed = this._toNumberSafe(oRow.ZTDEGSP || oRow.ZtdegSp || oRow.Ztdegsp);
             var nShutdown = this._toNumberSafe(oRow.ZTOT_DT);
-            var nBreak = this._toNumberSafe(oRow.PADAUR);
+            var nBreak = this._toNumberSafe(oRow.ZBREAK_TIME);
             var nShiftTime = this._toNumberSafe(oRow.ShiftTime);
             var nPriority = this._toNumberSafe(oRow.ZpriorityOlUom);
 
@@ -2836,7 +2857,7 @@ sap.ui.define([
                 var nQty = this._getEffectiveQty(oRow);
                 var nSpeed = this._toNumberSafe(oRow.ZTDEGSP || oRow.ZtdegSp || oRow.Ztdegsp);
                 var nShutdown = this._toNumberSafe(oRow.ZTOT_DT);
-                var nBreak = this._toNumberSafe(oRow.PADAUR);
+                var nBreak = this._toNumberSafe(oRow.ZBREAK_TIME);
                 var nShiftTime = this._toNumberSafe(oRow.ShiftTime);
                 var nPriority = this._toNumberSafe(oRow.ZpriorityOlUom);
 
@@ -2955,7 +2976,7 @@ sap.ui.define([
 
                 // Inline-only validation: red field, no popup
                 var nShiftTime = this._toNumberSafe(oRow.ShiftTime);
-                var nBreak = this._toNumberSafe(oRow.PADAUR);
+                var nBreak = this._toNumberSafe(oRow.ZBREAK_TIME);
                 var nPriority = parseFloat(oRow.ZpriorityOlUom) || 0;
                 var nMaxAllowed = nShiftTime - nBreak;
 
@@ -3072,15 +3093,131 @@ sap.ui.define([
         },
 
         /**
-         * Compute ZTOT_PLANNED_DT = PADAUR for a given model path (e.g. /rows/0)
+         * Compute ZTOT_PLANNED_DT = the entered Break Time for a given model path (e.g. /rows/0)
          */
         _recomputePlannedTotalAtPath: function (sPath) {
             var tableModel = this.getView().getModel("tableModel");
             if (!tableModel || !sPath) return;
             var oRow = tableModel.getProperty(sPath) || {};
-            var sPad = String(oRow.PADAUR || oRow.Padauer || "0");
-            tableModel.setProperty(sPath + "/ZTOT_PLANNED_DT", sPad);
+            var sBreak = String(oRow.ZBREAK_TIME || "0");
+            tableModel.setProperty(sPath + "/ZTOT_PLANNED_DT", sBreak);
             tableModel.refresh(true);
+        },
+
+        _round2: function (vValue) {
+            return Math.round(this._toNumberSafe(vValue) * 100) / 100;
+        },
+
+        /**
+         * Break Time cumulative limit: 30 min for a 3-shift plant (ShiftDuration 480),
+         * 45 min otherwise (2-shift, ShiftDuration 720). The server has the final word.
+         */
+        _getBreakTimeLimit: function () {
+            var inputModel = this.getView().getModel("inputModel");
+            var nShiftDuration = this._toNumberSafe(inputModel ? (inputModel.getProperty("/shiftDuration") || inputModel.getProperty("/ShiftDuration")) : 0);
+            return nShiftDuration === 480 ? 30 : 45;
+        },
+
+        /**
+         * Mother/child machines sharing one Break Time: this row's own ARBPL, the ARBPL
+         * it gives Priority Of Other Line minutes to (if it's a mother), and any other row
+         * whose Priority Of Other Line points back at this row's ARBPL (if it's a child).
+         */
+        _getBreakTimeGroupArbpls: function (oRow, aRows) {
+            var sOwn = String((oRow && oRow.ARBPL) || "").trim().toUpperCase();
+            var aGroup = sOwn ? [sOwn] : [];
+            var sPriorityTarget = String((oRow && oRow.PRIORITY) || "").trim().toUpperCase();
+            if (sPriorityTarget && sPriorityTarget !== "0" && aGroup.indexOf(sPriorityTarget) === -1) {
+                aGroup.push(sPriorityTarget);
+            }
+            (aRows || []).forEach(function (r) {
+                var sTarget = String((r && r.PRIORITY) || "").trim().toUpperCase();
+                var sArbpl = String((r && r.ARBPL) || "").trim().toUpperCase();
+                if (sTarget && sTarget === sOwn && sArbpl && aGroup.indexOf(sArbpl) === -1) {
+                    aGroup.push(sArbpl);
+                }
+            });
+            return aGroup;
+        },
+
+        /**
+         * Client-side mirror of the server's Break Time validation (server check is final).
+         * Skipped when blank/0. Returns an error message, or null if OK.
+         */
+        _validateBreakTime: function (oRow, nOverrideValue) {
+            if (!oRow) {
+                return null;
+            }
+            var nValue = this._round2(nOverrideValue !== undefined ? nOverrideValue : oRow.ZBREAK_TIME);
+            if (!(nValue > 0)) {
+                return null;
+            }
+
+            var tableModel = this.getView().getModel("tableModel");
+            var aRows = (tableModel && tableModel.getProperty("/rows")) || [];
+            var aGroup = this._getBreakTimeGroupArbpls(oRow, aRows);
+
+            var nGroupEnteredOther = 0;
+            var bOtherRowHasBreak = false;
+            aRows.forEach(function (r) {
+                if (r === oRow) {
+                    return;
+                }
+                var sArbpl = String((r && r.ARBPL) || "").trim().toUpperCase();
+                if (aGroup.indexOf(sArbpl) === -1) {
+                    return;
+                }
+                var nOther = this._round2(r.ZBREAK_TIME);
+                if (nOther > 0) {
+                    bOtherRowHasBreak = true;
+                    nGroupEnteredOther += nOther;
+                }
+            }, this);
+
+            if (bOtherRowHasBreak && aGroup.length > 1) {
+                return "Break time can be entered only once for mother/child machines.";
+            }
+
+            var nLimit = this._getBreakTimeLimit();
+            var nBooked = this._toNumberSafe(oRow.ZBREAK_BOOKED);
+            var nPrevSaved = this._toNumberSafe(oRow.ZBREAK_TIME_ORIG);
+            var nTotal = this._round2(nBooked - nPrevSaved + nGroupEnteredOther + nValue);
+
+            if (nTotal > nLimit) {
+                return "Break time (" + nTotal + " min) exceeds the limit of " + nLimit + " min for machine " + (oRow.ARBPL || "") + ".";
+            }
+            return null;
+        },
+
+        onBreakTimeChange: function (oEvent) {
+            var oSource = oEvent.getSource();
+            var oContext = oSource.getBindingContext("tableModel");
+            if (!oContext) {
+                return;
+            }
+
+            var sPath = oContext.getPath();
+            this._markRowEdited(sPath);
+            this._recomputePlannedTotalAtPath(sPath);
+
+            var tableModel = this.getView().getModel("tableModel");
+            var oRow = oContext.getObject() || {};
+
+            var sError = this._validateBreakTime(oRow);
+            if (sError) {
+                if (oSource && oSource.setValueState) {
+                    oSource.setValueState(ValueState.Error);
+                    oSource.setValueStateText(sError);
+                }
+                MessageBox.error(sError);
+            } else if (oSource && oSource.setValueState) {
+                oSource.setValueState(ValueState.None);
+                oSource.setValueStateText("");
+            }
+
+            this._calculateOEE(oRow);
+            tableModel.setProperty(sPath + "/Oee", oRow.Oee);
+            this._calculateOverallOEE();
         },
 
         onShutdownComponentLiveChange: function (oEvent) {
@@ -3423,7 +3560,8 @@ sap.ui.define([
                 selectedKey: "{tableModel>QUAN_MUL}",
                 items: [
                     new Item({ key: "", text: "" }),
-                    new Item({ key: "(1+1)", text: "(1+1)" })
+                    new Item({ key: "(1+1)", text: "(1+1)" }),
+                    new Item({ key: "(N+29)", text: "(N+29)" })
                 ],
                 change: this.onQtyMultipleChange.bind(this),
                 width: "100%",
@@ -3490,7 +3628,7 @@ sap.ui.define([
                     this._createMobileField(this.getText("eqpBreakdownNos"), "ZEQP_NO_DT", { textAlign: "End", type: "Number", changeHandler: this.onEqpBreakdownChange.bind(this) }),
                     this._createMobileField(this.getText("totalShutdownTime"), "ZTOT_DT", { textAlign: "End", type: "Number", editable: false, readOnly: true }),
                     this._createMobileField(this.getText("totalPlannedDownTime"), "ZTOT_PLANNED_DT", { textAlign: "End", editable: false, readOnly: true }),
-                    this._createMobileField(this.getText("lengthOfBreak"), "PADAUR", { textAlign: "End", editable: false, readOnly: true }),
+                    this._createMobileField(this.getText("breakTime"), "ZBREAK_TIME", { textAlign: "End", type: "Number", liveChangeHandler: this.onOEEDependentLiveChange.bind(this), changeHandler: this.onBreakTimeChange.bind(this) }),
                     this._createMobilePriorityDropdownField(),
                     this._createMobileField(this.getText("priorityInMinutes"), "ZpriorityOlUom", { textAlign: "End", type: "Number", liveChangeHandler: this.onOEEDependentLiveChange.bind(this), changeHandler: this.onPriorityMinutesChange.bind(this), editable: "{= !${configModel>/isSubmitted} && ${tableModel>editable} && !${tableModel>timeWindowExpired} && ${tableModel>PRIORITY} !== '' && ${tableModel>PRIORITY} !== '0' && ${tableModel>PRIORITY} !== '0.00' && ${tableModel>PRIORITY} !== null }" }),
                     this._createMobileField(this.getText("totalEqpBreakdownTime"), "ZEQP_BREAK_TOTAL", { textAlign: "End", type: "Number", liveChangeHandler: this.onShutdownComponentLiveChange.bind(this), changeHandler: this.onShutdownComponentChange.bind(this) }),
@@ -3559,6 +3697,20 @@ sap.ui.define([
             }
 
             // Priority in Minutes is validated inside _validateRowTimes (_checkPriority) above.
+
+            var sQuanMulMixError = this._checkQuanMulMix(aRows);
+            if (sQuanMulMixError) {
+                MessageBox.error(sQuanMulMixError);
+                return;
+            }
+
+            if (oRow) {
+                var sBreakTimeError = this._validateBreakTime(oRow);
+                if (sBreakTimeError) {
+                    MessageBox.error(sBreakTimeError);
+                    return;
+                }
+            }
 
             var aAllPayloads = this._buildSubmissionRows();
             var oPayload = aAllPayloads[iRowIndex];
@@ -3653,6 +3805,20 @@ sap.ui.define([
                 var oRowValidation = this._validateRowTimes(rows[i]);
                 if (!oRowValidation.valid) {
                     MessageBox.error(oRowValidation.message + " (Row " + (i + 1) + ")");
+                    return;
+                }
+            }
+
+            var sQuanMulMixError = this._checkQuanMulMix(rows);
+            if (sQuanMulMixError) {
+                MessageBox.error(sQuanMulMixError);
+                return;
+            }
+
+            for (var i = 0; i < rows.length; i++) {
+                var sBreakTimeError = this._validateBreakTime(rows[i]);
+                if (sBreakTimeError) {
+                    MessageBox.error(sBreakTimeError + " (Row " + (i + 1) + ")");
                     return;
                 }
             }
@@ -3830,13 +3996,15 @@ sap.ui.define([
                         row.ARBPL_DESC = this._resourceDescFromObj(hdr);
                         row.WERKS = hdr.Werks || hdr.WERKS || "";
                         row.MENGE = hdr.Menge || hdr.MENGE || "0";
-                        row.QUAN_MUL = (hdr.QuanMul || hdr.QUAN_MUL) === "X" ? "(1+1)" : "";
+                        var sHdrQuanMul = hdr.QuanMul || hdr.QUAN_MUL;
+                        row.QUAN_MUL = sHdrQuanMul === "X" ? "(1+1)" : (sHdrQuanMul === "Y" ? "(N+29)" : "");
                         row.ZEQP_NO_DT = hdr.ZeqpNoDt || hdr.ZeqpNoDt || hdr.ZeqpNoDt || "0";
                         row.ZTOT_DT = hdr.ZtotDt || hdr.ZtotDt || hdr.ZtotDt || "0";
-                        row.PADAUR = hdr.Padauer || hdr.Padauer || hdr.Padaur || 0;
+                        row.ZBREAK_TIME = String(parseFloat(hdr.ZbreakTime || 0) || "");
                         row.PRIORITY = hdr.ZpriorityOl || hdr.ZpriorityOl || "0";
                         row.ZpriorityOlUom = hdr.ZpriorityOlUom || hdr.ZpriorityOlUom || "0";
-                        row.ZTOT_PLANNED_DT = String(row.PADAUR || 0);
+                        row.ZTOT_PLANNED_DT = row.ZBREAK_TIME || "0";
+                        row.ZBREAK_TIME_ORIG = this._toNumberSafe(row.ZBREAK_TIME);
                         row.ZEQP_BREAK_TOTAL = hdr.ZeqpBt || hdr.ZeqpBt || "0";
                         row.ZUTILITY_FAIL_DT = hdr.ZeqpFailure || hdr.ZeqpFailure || "0";
                         row.ZCUT_BLADE_DT = hdr.ZcuttingBlCh || hdr.ZcuttingBlCh || "0";
@@ -4012,14 +4180,15 @@ sap.ui.define([
                             ZcreatedDate: (oRow.ZcreatedDate !== undefined) ? oRow.ZcreatedDate : (oRow.ZCREATEDDATE !== undefined ? oRow.ZCREATEDDATE : null),
                             ZcreatedTime: (oRow.ZcreatedTime !== undefined) ? oRow.ZcreatedTime : (oRow.ZCREATEDTIME !== undefined ? oRow.ZCREATEDTIME : ""),
                             MENGE: oRow.Menge ? String(parseFloat(oRow.Menge)) : "",
-                            QUAN_MUL: (oRow.QuanMul || oRow.QUAN_MUL) === "X" ? "(1+1)" : "",
+                            QUAN_MUL: (oRow.QuanMul || oRow.QUAN_MUL) === "X" ? "(1+1)" : ((oRow.QuanMul || oRow.QUAN_MUL) === "Y" ? "(N+29)" : ""),
                             ZEQP_NO_DT: oRow.ZeqpNoDt ? String(parseFloat(oRow.ZeqpNoDt)) : "",
                             ZTOT_DT: oRow.ZtotDt ? String(parseFloat(oRow.ZtotDt)) : "",
-                            PADAUR: String(parseFloat(oRow.Padauer || 0)),
+                            ZBREAK_TIME: String(parseFloat(oRow.ZbreakTime || 0) || ""),
+                            ZBREAK_TIME_ORIG: parseFloat(oRow.ZbreakTime || 0),
                             ZPL_DT: oRow.ZplDt ? String(parseFloat(oRow.ZplDt)) : "",
                             PRIORITY: oRow.ZpriorityOl ? String(oRow.ZpriorityOl) : "",
                             ZpriorityOlUom: oRow.ZpriorityOlUom ? String(parseFloat(oRow.ZpriorityOlUom)) : "",
-                            ZTOT_PLANNED_DT: String(oRow.Padauer || 0),
+                            ZTOT_PLANNED_DT: String(parseFloat(oRow.ZbreakTime || 0) || 0),
                             ZEQP_BREAK_TOTAL: oRow.ZeqpBt ? String(parseFloat(oRow.ZeqpBt)) : "",
                             ZUTILITY_FAIL_DT: oRow.ZeqpFailure ? String(parseFloat(oRow.ZeqpFailure)) : "",
                             ZCUT_BLADE_DT: oRow.ZcuttingBlCh ? String(parseFloat(oRow.ZcuttingBlCh)) : "",
@@ -4143,6 +4312,20 @@ sap.ui.define([
 
             // Priority in Minutes is validated inside _validateRowTimes (_checkPriority) above.
 
+            var sQuanMulMixError = this._checkQuanMulMix(rows);
+            if (sQuanMulMixError) {
+                MessageBox.error(sQuanMulMixError);
+                return;
+            }
+
+            for (var i = 0; i < rows.length; i++) {
+                var sBreakTimeError = this._validateBreakTime(rows[i]);
+                if (sBreakTimeError) {
+                    MessageBox.error(sBreakTimeError + " (Row " + (i + 1) + ")");
+                    return;
+                }
+            }
+
             // Validate Operating Time Quantity vs Max achievable quantity for each row
             var inputModel = this.getView().getModel("inputModel");
             var sShiftDuration = this._toNumberSafe(inputModel ? (inputModel.getProperty("/shiftDuration") || inputModel.getProperty("/ShiftDuration")) : 0);
@@ -4151,21 +4334,13 @@ sap.ui.define([
                 var nQty = this._getEffectiveQty(oRow);
                 var nSpeed = this._toNumberSafe(oRow.ZTDEGSP || oRow.ZtdegSp || oRow.Ztdegsp);
                 var nShutdown = this._toNumberSafe(oRow.ZTOT_DT);
-                var nBreak = this._toNumberSafe(oRow.PADAUR);
+                var nBreak = this._toNumberSafe(oRow.ZBREAK_TIME);
                 var nShiftTime = this._toNumberSafe(oRow.ShiftTime);
                 var nPriority = this._toNumberSafe(oRow.ZpriorityOlUom);
 
-                // Break applies only when the machine's remaining ShiftTime (RowSet) equals
-                // the order's ShiftDuration. For a mother line whose priority minutes are
-                // more than 50% of its ShiftTime, the break moves to the child ARBPL instead.
-                var bIsMother = String(oRow.PRIORITY || "").trim() !== "" && String(oRow.PRIORITY).trim() !== "0" && nPriority > 0;
-                if (sShiftDuration > 0 && nShiftTime === sShiftDuration && !(bIsMother && nPriority > (nShiftTime / 2))) {
-                    nShiftTime = nShiftTime - nBreak;
-                }
-
                 if (nSpeed > 0 && nQty > 0) {
                     var nLoadtime = nShiftTime - nPriority;
-                    var nOperatingTime = nLoadtime - nShutdown;
+                    var nOperatingTime = nLoadtime - nShutdown - nBreak;
 
                     if (nOperatingTime > 0) {
                         var nTotalQty = nSpeed * nOperatingTime;
@@ -4181,20 +4356,14 @@ sap.ui.define([
             // ZpriorityOlUom minutes to the line in its PRIORITY field. The child rows
             // (same ARBPL as that PRIORITY) must fit their production time
             // (MENGE / design speed) + total shutdown within those priority minutes,
-            // and within the shift duration. If the priority minutes are more than 50% of
-            // the mother's ShiftTime, the child's own break is deducted on the child ARBPL
-            // (only when the child's ShiftTime equals ShiftDuration).
+            // and within the shift duration. Break Time is validated separately
+            // (see _validateBreakTime) and no longer deducted here.
             var mPriorityMins = {};
-            var mBreakToChild = {};
             for (var i = 0; i < rows.length; i++) {
                 var sMotherTarget = String(rows[i].PRIORITY || "").trim().toUpperCase();
                 var nMotherMins = this._toNumberSafe(rows[i].ZpriorityOlUom);
-                var nMotherShiftTime = this._toNumberSafe(rows[i].ShiftTime);
                 if (sMotherTarget && sMotherTarget !== "0" && nMotherMins > 0) {
                     mPriorityMins[sMotherTarget] = (mPriorityMins[sMotherTarget] || 0) + nMotherMins;
-                    if (nMotherMins > (nMotherShiftTime / 2)) {
-                        mBreakToChild[sMotherTarget] = true;
-                    }
                 }
             }
 
@@ -4211,10 +4380,6 @@ sap.ui.define([
                 var nAllowedMins = mPriorityMins[sChildArbpl];
                 if (sShiftDuration > 0 && sShiftDuration < nAllowedMins) {
                     nAllowedMins = sShiftDuration;
-                }
-                // Child deducts its own break only if its ShiftTime equals ShiftDuration
-                if (mBreakToChild[sChildArbpl] && sShiftDuration > 0 && this._toNumberSafe(oChild.ShiftTime) === sShiftDuration) {
-                    nAllowedMins = nAllowedMins - this._toNumberSafe(oChild.PADAUR);
                 }
 
                 var nPrevUsed = mUsedMins[sChildArbpl] || 0;

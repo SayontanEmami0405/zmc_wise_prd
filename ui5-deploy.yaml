@@ -20,6 +20,6 @@ builder:
           name: ZMC_WISE_PRDAPP
           description: Wise Production Application
           package: ZEMAMI
-          transport:    EDSK9B0E62
+          transport:    EDSK9B0ESP
         exclude:
           - /test/

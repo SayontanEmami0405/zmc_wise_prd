@@ -255,16 +255,18 @@
                                     </t:template>
                                 </t:Column>
 
-                                <!-- Column 8: Length of Break (Min) -->
+                                <!-- Column 8: Break Time (Min) -->
                                 <t:Column width="196px" hAlign="End" resizable="false">
-                                    <Label text="{i18n>lengthOfBreak}" wrapping="true" class="zmcHeaderLabel"/>
+                                    <Label text="{i18n>breakTime}" wrapping="true" class="zmcHeaderLabel"/>
                                     <t:template>
-                                        <Input 
-                                            value="{tableModel>PADAUR}" 
-                                            editable="false" 
+                                        <Input
+                                            value="{tableModel>ZBREAK_TIME}"
+                                            liveChange="onOEEDependentLiveChange"
+                                            change="onBreakTimeChange"
                                             textAlign="End"
                                             width="100%"
-                                            class="zmcTableInput zmcTableInputReadOnly"/>
+                                            editable="{= !${configModel>/isSubmitted} &amp;&amp; ${tableModel>editable} &amp;&amp; !${tableModel>timeWindowExpired} }"
+                                            class="zmcTableInput"/>
                                     </t:template>
                                 </t:Column>
 
@@ -423,6 +425,7 @@
                                             class="zmcTableInput">
                                             <core:Item key="" text=""/>
                                             <core:Item key="(1+1)" text="(1+1)"/>
+                                            <core:Item key="(N+29)" text="(N+29)"/>
                                         </Select>
                                     </t:template>
                                 </t:Column>
@@ -523,16 +526,6 @@
                                                         <Label text="{i18n>totalPlannedDownTime}" class="zmcMobileLbl"/>
                                                         <Input
                                                             value="{tableModel>ZTOT_PLANNED_DT}"
-                                                            editable="false"
-                                                            textAlign="End"
-                                                            width="100%"
-                                                            class="zmcTableInputReadOnly"/>
-                                                    </VBox>
-
-                                                    <VBox class="sapUiSmallMarginBottom" width="100%">
-                                                        <Label text="{i18n>lengthOfBreak}" class="zmcMobileLbl"/>
-                                                        <Input
-                                                            value="{tableModel>PADAUR}"
                                                             editable="false"
                                                             textAlign="End"
                                                             width="100%"
